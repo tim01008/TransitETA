@@ -1,0 +1,18 @@
+{
+  "name": "屯門碼頭通勤助手 · 即時到站",
+  "short_name": "通勤到站",
+  "description": "屯門碼頭／海翠花園個人專屬公共交通即時到站時間及 GPS 附近車站查詢",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%230f172a'/%3E%3Crect x='26' y='40' width='140' height='96' rx='22' fill='%2338bdf8'/%3E%3Crect x='42' y='56' width='108' height='46' rx='10' fill='%230b1120'/%3E%3Ccircle cx='58' cy='118' r='10' fill='%23fef08a'/%3E%3Ccircle cx='134' cy='118' r='10' fill='%23fef08a'/%3E%3Crect x='48' y='136' width='22' height='16' rx='6' fill='%2394a3b8'/%3E%3Crect x='122' y='136' width='22' height='16' rx='6' fill='%2394a3b8'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
