@@ -103,30 +103,56 @@ function renderMiniBadge(operator, route) {
 
 function renderTrainPill(trainRoute) {
   if (!trainRoute) return '';
+  if (trainRoute === '259D') {
+    return `<span class="train-pill" style="--pill-color: #d9232e">D</span>`;
+  }
+  if (trainRoute === '259X') {
+    return `<span class="train-pill is-p" style="--pill-color: #d9232e">X</span>`;
+  }
+  if (trainRoute === 'E33') return '';
+  if (trainRoute === 'E33P') {
+    return `<span class="train-pill is-p" style="--pill-color: #f37021">P</span>`;
+  }
+  if (trainRoute === '614' || trainRoute === '615') return '';
+  if (trainRoute === '614P' || trainRoute === '615P') {
+    const color = LRT_ROUTE_COLORS[trainRoute];
+    return `<span class="train-pill is-p" style="--pill-color: ${color}">P</span>`;
+  }
+  if (trainRoute === '962') {
+    return `<span class="train-pill is-p" style="--pill-color: #004ea2">正</span>`;
+  }
+  if (trainRoute === '962X') {
+    return `<span class="train-pill" style="--pill-color: #004ea2; background: #ffde00; color: #00337c;">X</span>`;
+  }
+  if (trainRoute === 'B3') {
+    return `<span class="train-pill" style="--pill-color: #004ea2; background: #ffde00; color: #00337c;">B3</span>`;
+  }
   if (trainRoute === 'NB3') {
-    return `<span class="train-pill is-p" style="--pill-color: #00337c">NB3</span>`;
+    return `<span class="train-pill is-p" style="--pill-color: #00337c">N</span>`;
   }
-  if (trainRoute === 'B3' || trainRoute === '962' || trainRoute === '962X') {
-    const isHighlight = trainRoute === '962';
-    return isHighlight
-      ? `<span class="train-pill is-p" style="--pill-color: #004ea2">${trainRoute}</span>`
-      : `<span class="train-pill" style="--pill-color: #004ea2; background: #ffde00; color: #00337c;">${trainRoute}</span>`;
-  }
-  if (trainRoute === 'E33' || trainRoute === 'E33P') {
-    const isP = trainRoute === 'E33P';
-    return `<span class="train-pill ${isP ? 'is-p' : ''}" style="--pill-color: #f37021">${trainRoute}</span>`;
-  }
-  if (trainRoute === '259D' || trainRoute === '259X') {
-    const isX = trainRoute === '259X';
-    return `<span class="train-pill ${isX ? 'is-p' : ''}" style="--pill-color: #d9232e">${trainRoute}</span>`;
-  }
-  if (trainRoute === '44B1' || trainRoute === 'N44B') {
-    const isN = trainRoute === 'N44B';
-    return `<span class="train-pill ${isN ? 'is-p' : ''}" style="--pill-color: #007a3d">${trainRoute}</span>`;
+  if (trainRoute === '44B1') return '';
+  if (trainRoute === 'N44B') {
+    return `<span class="train-pill is-p" style="--pill-color: #007a3d">N</span>`;
   }
   const color = LRT_ROUTE_COLORS[trainRoute] || '#00a650';
   const isP = trainRoute.endsWith('P');
-  return `<span class="train-pill ${isP ? 'is-p' : ''}" style="--pill-color: ${color}">${trainRoute}</span>`;
+  return `<span class="train-pill ${isP ? 'is-p' : ''}" style="--pill-color: ${color}">${isP ? 'P' : trainRoute}</span>`;
+}
+
+function formatCompactRemark(remark) {
+  if (!remark) return '';
+  return remark
+    .replace(/原定班次/g, '原定')
+    .replace(/預定班次/g, '預定')
+    .replace(/未開出/g, '未開')
+    .replace(/(\d+)號月台\s*·\s*(\d+)卡/g, '$1台·$2卡')
+    .replace(/(\d+)號月台/g, '$1台')
+    .replace(/(\d{2}:\d{2})\s*開出/g, '$1開');
+}
+
+function formatShortEtaText(text) {
+  if (!text) return '';
+  return text.replace(/\s*分鐘$/, '分');
 }
 
 // ===== App State =====
@@ -295,17 +321,21 @@ function renderEtaBlock(data) {
     const [first, ...rest] = data.etas;
     const arrivingCls = first.mins !== null && first.mins <= 2 ? 'arriving' : '';
     const firstTag = renderTrainPill(first.trainRoute);
+    const rawCompactRemark = formatCompactRemark(first.remark);
+    const compactRemark = rawCompactRemark === `${first.text}開` ? '' : rawCompactRemark;
+    const remarkHtml = compactRemark
+      ? `<span class="eta-remark" title="${first.remark}">${compactRemark}</span>`
+      : '';
     const nextChips = rest
-      .map((e) => `<span class="eta-chip">${renderTrainPill(e.trainRoute)}${e.text}</span>`)
+      .map((e) => `<span class="eta-chip">${renderTrainPill(e.trainRoute)}${formatShortEtaText(e.text)}</span>`)
       .join('');
-    const remark = first.remark ? `<div class="eta-remark">${first.remark}</div>` : '';
     return `
       <div class="eta-top-row">
+        ${remarkHtml}
         ${firstTag}
         <div class="eta-primary ${arrivingCls}">${first.text}</div>
-        ${nextChips ? `<div class="eta-secondary">${nextChips}</div>` : ''}
       </div>
-      ${remark}
+      ${nextChips ? `<div class="eta-secondary">${nextChips}</div>` : ''}
     `;
   }
   return `<div class="eta-primary empty">${data.message || '暫無班次'}</div>`;
