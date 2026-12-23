@@ -82,12 +82,14 @@ async function fetchLrtStationRaw(stationId) {
   return await fetchJson(url);
 }
 
-function parseLrtForRoute(raw, routeNo) {
+function parseLrtForRoute(raw, routeCfg) {
   if (!raw || raw.status !== 1) return { etas: [], message: '暫無輕鐵資料' };
+  const targetRoutes = routeCfg.routes || [routeCfg.route];
+  const isMergedPair = targetRoutes.length > 1;
   const matches = [];
   for (const plat of raw.platform_list || []) {
     for (const item of plat.route_list || []) {
-      if (item.route_no === routeNo) {
+      if (targetRoutes.includes(item.route_no)) {
         let text = item.time_ch || '';
         let mins = null;
         if (text === '-' || text === '即將抵達') {
@@ -102,6 +104,7 @@ function parseLrtForRoute(raw, routeNo) {
         matches.push({
           mins,
           text: text || '—',
+          trainRoute: isMergedPair ? item.route_no : '',
           remark: `${plat.platform_id}號月台 · ${item.train_length || 1}卡`
         });
       }
@@ -223,7 +226,7 @@ export async function fetchHomeEtas(routes) {
         } else if (r.operator === 'CTB') {
           results[r.id] = await fetchCtbEta(r);
         } else if (r.operator === 'LRT') {
-          results[r.id] = parseLrtForRoute(lrtCache.get(r.stationId), r.route);
+          results[r.id] = parseLrtForRoute(lrtCache.get(r.stationId), r);
         } else if (r.operator === 'MTRBUS') {
           results[r.id] = parseMtrBusForStop(mtrBusCache.get(r.route), r.stopId);
         } else if (r.operator === 'GMB') {
@@ -350,16 +353,35 @@ const NEARBY_EXTRA_STOPS = [
   }
 ];
 
-function dedupeEtas(etas) {
+function dedupeEtas(etas, maxCount = 2) {
   const sorted = etas.sort((a, b) => (a.mins ?? 999) - (b.mins ?? 999));
   const out = [];
   for (const item of sorted) {
-    if (out.length === 0 || out[out.length - 1].text !== item.text) {
+    const prev = out[out.length - 1];
+    if (!prev || prev.text !== item.text || (prev.trainRoute || '') !== (item.trainRoute || '')) {
       out.push(item);
     }
-    if (out.length >= 2) break;
+    if (out.length >= maxCount) break;
   }
   return out;
+}
+
+function normalizeLrtPair(routeNo, dest, isInbound) {
+  if (routeNo === '614' || routeNo === '614P') {
+    return {
+      groupRoute: '614/P',
+      dest: isInbound ? dest : '元朗 / 兆康',
+      trainRoute: routeNo
+    };
+  }
+  if (routeNo === '615' || routeNo === '615P') {
+    return {
+      groupRoute: '615/P',
+      dest: isInbound ? dest : '元朗 / 兆康',
+      trainRoute: routeNo
+    };
+  }
+  return { groupRoute: routeNo, dest, trainRoute: '' };
 }
 
 export async function fetchNearbyStations(lat, lng, radiusMeters = 1000) {
@@ -444,11 +466,12 @@ export async function fetchNearbyStations(lat, lng, radiusMeters = 1000) {
           if (!item.route_no) continue;
           const isInbound = /屯門碼頭|三聖|友愛/.test(item.dest_ch || '');
           const dir = isInbound ? 'I' : 'O';
-          const key = `${item.route_no}-${dir}-${item.dest_ch}`;
+          const norm = normalizeLrtPair(item.route_no, item.dest_ch, isInbound);
+          const key = `${norm.groupRoute}-${dir}-${norm.dest}`;
           if (!perRouteDir.has(key)) {
             perRouteDir.set(key, {
-              route: item.route_no,
-              dest: item.dest_ch,
+              route: norm.groupRoute,
+              dest: norm.dest,
               dir,
               etas: []
             });
@@ -465,6 +488,7 @@ export async function fetchNearbyStations(lat, lng, radiusMeters = 1000) {
           perRouteDir.get(key).etas.push({
             mins,
             text,
+            trainRoute: norm.trainRoute,
             remark: `${plat.platform_id}號月台`
           });
         }
@@ -609,8 +633,9 @@ export async function fetchNearbyStations(lat, lng, radiusMeters = 1000) {
 
   const result = [];
   for (const g of routeGroups.values()) {
+    const maxEtas = g.route.includes('/P') ? 3 : 2;
     const directions = [...g.dirMap.values()]
-      .map((d) => ({ ...d, etas: dedupeEtas(d.etas) }))
+      .map((d) => ({ ...d, etas: dedupeEtas(d.etas, maxEtas) }))
       .sort((a, b) => {
         const pa = directionPriority(a.dest, a.dir);
         const pb = directionPriority(b.dest, b.dir);

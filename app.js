@@ -55,8 +55,24 @@ const LRT_ROUTE_COLORS = {
   '761P': '#6f2c91'  // 深紫
 };
 
+const LRT_PAIR_COLORS = {
+  '614/P': ['#00b7f1', '#f4858d'],
+  '615/P': ['#f5c400', '#006684']
+};
+
 function renderRouteBadge(operator, operatorLabel, route) {
   if (operator === 'LRT') {
+    if (LRT_PAIR_COLORS[route]) {
+      const [c1, c2] = LRT_PAIR_COLORS[route];
+      return `
+        <div class="lrt-circle-dual" style="--lrt-c1: ${c1}; --lrt-c2: ${c2}">
+          <div class="lrt-circle-dual-inner">
+            <span class="op-tag">輕鐵</span>
+            <span class="route-no">${route}</span>
+          </div>
+        </div>
+      `;
+    }
     const color = LRT_ROUTE_COLORS[route] || '#00a650';
     return `
       <div class="lrt-circle" style="--lrt-color: ${color}">
@@ -75,10 +91,21 @@ function renderRouteBadge(operator, operatorLabel, route) {
 
 function renderMiniBadge(operator, route) {
   if (operator === 'LRT') {
+    if (LRT_PAIR_COLORS[route]) {
+      const [c1, c2] = LRT_PAIR_COLORS[route];
+      return `<span class="mini-lrt-circle-dual" style="--lrt-c1: ${c1}; --lrt-c2: ${c2}"><span>${route}</span></span>`;
+    }
     const color = LRT_ROUTE_COLORS[route] || '#00a650';
     return `<span class="mini-lrt-circle" style="--lrt-color: ${color}">${route}</span>`;
   }
   return `<span class="mini-badge badge-${operator}">${route}</span>`;
+}
+
+function renderTrainPill(trainRoute) {
+  if (!trainRoute) return '';
+  const color = LRT_ROUTE_COLORS[trainRoute] || '#00a650';
+  const isP = trainRoute.endsWith('P');
+  return `<span class="train-pill ${isP ? 'is-p' : ''}" style="--pill-color: ${color}">${trainRoute}</span>`;
 }
 
 // ===== App State =====
@@ -103,7 +130,23 @@ function loadSet(key, fallbackArr) {
     const raw = localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return new Set(parsed);
+      if (Array.isArray(parsed)) {
+        const set = new Set(parsed);
+        // Migrate old split 614/614P and 615/615P home IDs to merged pair IDs
+        if (key === STORAGE_HOME_KEY) {
+          if (set.has('lrt-614') || set.has('lrt-614P')) {
+            set.delete('lrt-614');
+            set.delete('lrt-614P');
+            set.add('lrt-614-pair');
+          }
+          if (set.has('lrt-615') || set.has('lrt-615P')) {
+            set.delete('lrt-615');
+            set.delete('lrt-615P');
+            set.add('lrt-615-pair');
+          }
+        }
+        return set;
+      }
     }
   } catch {}
   return new Set(fallbackArr);
@@ -202,10 +245,14 @@ function renderEtaBlock(data) {
   if (data.etas && data.etas.length > 0) {
     const [first, ...rest] = data.etas;
     const arrivingCls = first.mins !== null && first.mins <= 2 ? 'arriving' : '';
-    const nextChips = rest.map((e) => `<span class="eta-chip">${e.text}</span>`).join('');
+    const firstTag = renderTrainPill(first.trainRoute);
+    const nextChips = rest
+      .map((e) => `<span class="eta-chip">${renderTrainPill(e.trainRoute)}${e.text}</span>`)
+      .join('');
     const remark = first.remark ? `<div class="eta-remark">${first.remark}</div>` : '';
     return `
       <div class="eta-top-row">
+        ${firstTag}
         <div class="eta-primary ${arrivingCls}">${first.text}</div>
         ${nextChips ? `<div class="eta-secondary">${nextChips}</div>` : ''}
       </div>
