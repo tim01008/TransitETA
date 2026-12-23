@@ -278,6 +278,11 @@ body {
   line-height: 1.05;
 }
 
+.route-badge .route-no.route-no-sm {
+  font-size: 0.72rem;
+  letter-spacing: -0.02em;
+}
+
 .badge-KMB {
   background: var(--op-kmb);
   color: #ffffff;

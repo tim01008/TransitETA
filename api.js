@@ -42,39 +42,75 @@ export function haversineMeters(lat1, lng1, lat2, lng2) {
 // ===== Individual Operator Fetchers =====
 
 async function fetchKmbEta(routeCfg) {
-  const url = `https://data.etabus.gov.hk/v1/transport/kmb/eta/${routeCfg.stopId}/${routeCfg.route}/${routeCfg.serviceType || '1'}`;
-  const json = await fetchJson(url);
-  const items = (json.data || [])
-    .filter((d) => (!routeCfg.dir || d.dir === routeCfg.dir) && d.eta)
-    .slice(0, 3)
-    .map((d) => ({
-      mins: calcMinutes(d.eta),
-      text: formatMinutes(calcMinutes(d.eta)),
-      remark: d.rmk_tc || ''
-    }));
-  if (items.length === 0) {
-    const rmk = (json.data || []).find((d) => d.rmk_tc)?.rmk_tc;
-    return { etas: [], message: rmk || '暫無班次資料' };
+  const targetRoutes = routeCfg.routes || [routeCfg.route];
+  const isMerged = targetRoutes.length > 1;
+  const allEtas = [];
+  let fallbackRmk = '';
+
+  await Promise.all(
+    targetRoutes.map(async (rno) => {
+      try {
+        const url = `https://data.etabus.gov.hk/v1/transport/kmb/eta/${routeCfg.stopId}/${rno}/${routeCfg.serviceType || '1'}`;
+        const json = await fetchJson(url);
+        for (const d of json.data || []) {
+          if (routeCfg.dir && d.dir !== routeCfg.dir) continue;
+          if (d.eta) {
+            const mins = calcMinutes(d.eta);
+            allEtas.push({
+              mins,
+              text: formatMinutes(mins),
+              trainRoute: isMerged ? rno : '',
+              remark: d.rmk_tc || ''
+            });
+          } else if (!fallbackRmk && d.rmk_tc) {
+            fallbackRmk = d.rmk_tc;
+          }
+        }
+      } catch {}
+    })
+  );
+
+  allEtas.sort((a, b) => (a.mins ?? 999) - (b.mins ?? 999));
+  if (allEtas.length === 0) {
+    return { etas: [], message: fallbackRmk || '暫無班次資料' };
   }
-  return { etas: items };
+  return { etas: allEtas.slice(0, 3) };
 }
 
 async function fetchCtbEta(routeCfg) {
-  const url = `https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${routeCfg.stopId}/${routeCfg.route}`;
-  const json = await fetchJson(url);
-  const items = (json.data || [])
-    .filter((d) => (!routeCfg.dir || d.dir === routeCfg.dir) && d.eta)
-    .slice(0, 3)
-    .map((d) => ({
-      mins: calcMinutes(d.eta),
-      text: formatMinutes(calcMinutes(d.eta)),
-      remark: d.rmk_tc || ''
-    }));
-  if (items.length === 0) {
-    const rmk = (json.data || []).find((d) => d.rmk_tc)?.rmk_tc;
-    return { etas: [], message: rmk || '現時非服務時間／暫無班次' };
+  const targetRoutes = routeCfg.routes || [routeCfg.route];
+  const isMerged = targetRoutes.length > 1;
+  const allEtas = [];
+  let fallbackRmk = '';
+
+  await Promise.all(
+    targetRoutes.map(async (rno) => {
+      try {
+        const url = `https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${routeCfg.stopId}/${rno}`;
+        const json = await fetchJson(url);
+        for (const d of json.data || []) {
+          if (routeCfg.dir && d.dir !== routeCfg.dir) continue;
+          if (d.eta) {
+            const mins = calcMinutes(d.eta);
+            allEtas.push({
+              mins,
+              text: formatMinutes(mins),
+              trainRoute: isMerged ? rno : '',
+              remark: d.rmk_tc || ''
+            });
+          } else if (!fallbackRmk && d.rmk_tc) {
+            fallbackRmk = d.rmk_tc;
+          }
+        }
+      } catch {}
+    })
+  );
+
+  allEtas.sort((a, b) => (a.mins ?? 999) - (b.mins ?? 999));
+  if (allEtas.length === 0) {
+    return { etas: [], message: fallbackRmk || '現時非服務時間／暫無班次' };
   }
-  return { etas: items };
+  return { etas: allEtas.slice(0, 3) };
 }
 
 async function fetchLrtStationRaw(stationId) {
@@ -145,18 +181,39 @@ function parseMtrBusForStop(raw, stopId) {
 }
 
 async function fetchGmbEta(routeCfg) {
-  const url = `https://data.etagmb.gov.hk/eta/route-stop/${routeCfg.routeId}/${routeCfg.routeSeq}/${routeCfg.stopSeq}`;
-  const json = await fetchJson(url);
-  const etaList = json.data?.eta || [];
-  if (etaList.length === 0) {
-    return { etas: [], message: json.data?.description_tc || '現時暫無班次' };
+  const targets = routeCfg.gmbTargets || [
+    { route: routeCfg.route, routeId: routeCfg.routeId, routeSeq: routeCfg.routeSeq, stopSeq: routeCfg.stopSeq }
+  ];
+  const isMerged = targets.length > 1;
+  const allEtas = [];
+  let fallbackDesc = '';
+
+  await Promise.all(
+    targets.map(async (t) => {
+      try {
+        const url = `https://data.etagmb.gov.hk/eta/route-stop/${t.routeId}/${t.routeSeq}/${t.stopSeq}`;
+        const json = await fetchJson(url);
+        const etaList = json.data?.eta || [];
+        if (etaList.length === 0 && !fallbackDesc && json.data?.description_tc) {
+          fallbackDesc = json.data.description_tc;
+        }
+        for (const e of etaList) {
+          allEtas.push({
+            mins: e.diff,
+            text: formatMinutes(e.diff),
+            trainRoute: isMerged ? t.route : '',
+            remark: e.remarks_tc || ''
+          });
+        }
+      } catch {}
+    })
+  );
+
+  allEtas.sort((a, b) => (a.mins ?? 999) - (b.mins ?? 999));
+  if (allEtas.length === 0) {
+    return { etas: [], message: fallbackDesc || '現時暫無班次' };
   }
-  const items = etaList.slice(0, 3).map((e) => ({
-    mins: e.diff,
-    text: formatMinutes(e.diff),
-    remark: e.remarks_tc || ''
-  }));
-  return { etas: items };
+  return { etas: allEtas.slice(0, 3) };
 }
 
 function calcFerryEta(routeCfg) {
@@ -292,31 +349,37 @@ const NEARBY_EXTRA_STOPS = [
   { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K52', dir: 'I', dest: '悅湖山莊（經海翠花園）', stopId: 'K52-nD280', stopName: '海翠花園', lat: 22.37324, lng: 113.96596 },
   { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K52', dir: 'O', dest: '龍鼓灘（經屯門市中心）', stopId: 'K52-nU030', stopName: '屯門碼頭（湖翠路）', lat: 22.37280, lng: 113.96739 },
 
-  // 城巴 B3 / NB3 / 962X / 962 (全部來回雙向；962A 屬單程已刪除)
-  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: 'B3', dir: 'I', dest: '屯門碼頭', stopId: '003221', stopName: '兆禧苑（湖翠路）', lat: 22.37322, lng: 113.96604 },
-  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: 'B3', dir: 'O', dest: '深圳灣口岸', stopId: '003194', stopName: '屯門碼頭總站', lat: 22.37259, lng: 113.96709 },
-  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: 'NB3', dir: 'I', dest: '屯門碼頭（通宵）', stopId: '003221', stopName: '兆禧苑（湖翠路）', lat: 22.37322, lng: 113.96604 },
-  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: 'NB3', dir: 'O', dest: '深圳灣口岸（通宵）', stopId: '003194', stopName: '屯門碼頭總站', lat: 22.37259, lng: 113.96709 },
-  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: '962X', dir: 'I', dest: '龍門居（經湖景／美樂）', stopId: '002013', stopName: '湖景邨湖翠樓（湖景路）', lat: 22.37561, lng: 113.96613 },
-  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: '962X', dir: 'O', dest: '銅鑼灣（摩頓台）', stopId: '002008', stopName: '蝴蝶邨蝶心樓（湖翠路）', lat: 22.37434, lng: 113.96201 },
-  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: '962', dir: 'I', dest: '龍門居（經湖景／美樂）', stopId: '002013', stopName: '湖景邨湖翠樓（湖景路）', lat: 22.37561, lng: 113.96613 },
-  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: '962', dir: 'O', dest: '銅鑼灣（摩頓台）', stopId: '002008', stopName: '蝴蝶邨蝶心樓（湖翠路）', lat: 22.37434, lng: 113.96201 },
+  // 城巴 B3/NB3、962/X 合併 (全部來回雙向；962A 屬單程已刪除)
+  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: 'B3/NB3', routes: ['B3', 'NB3'], dir: 'I', dest: '屯門碼頭', stopId: '003221', stopName: '兆禧苑（湖翠路）', lat: 22.37322, lng: 113.96604 },
+  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: 'B3/NB3', routes: ['B3', 'NB3'], dir: 'O', dest: '深圳灣口岸', stopId: '003194', stopName: '屯門碼頭總站', lat: 22.37259, lng: 113.96709 },
+  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: '962/X', routes: ['962', '962X'], dir: 'I', dest: '龍門居（經湖景／美樂）', stopId: '002013', stopName: '湖景邨湖翠樓（湖景路）', lat: 22.37561, lng: 113.96613 },
+  { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: '962/X', routes: ['962', '962X'], dir: 'O', dest: '銅鑼灣（摩頓台）', stopId: '002008', stopName: '蝴蝶邨蝶心樓（湖翠路）', lat: 22.37434, lng: 113.96201 },
 
-  // 龍運 E33 / E33P / E36C (全部來回雙向)
-  { type: 'KMB_DIRECT', category: 'ctb_lwb', operator: 'LWB', operatorLabel: '龍運', route: 'E33', dir: 'I', dest: '屯門市中心（返屯門）', stopId: 'B651E2A39CD4CC05', stopName: '蝴蝶灣', serviceType: '1', lat: 22.37565, lng: 113.95923 },
-  { type: 'KMB_DIRECT', category: 'ctb_lwb', operator: 'LWB', operatorLabel: '龍運', route: 'E33', dir: 'O', dest: '機場（地面運輸中心）', stopId: '0221966C1116C4EC', stopName: '蝴蝶灣', serviceType: '1', lat: 22.37520, lng: 113.95871 },
-  { type: 'KMB_DIRECT', category: 'ctb_lwb', operator: 'LWB', operatorLabel: '龍運', route: 'E33P', dir: 'I', dest: '兆康站（南）（返屯門）', stopId: 'B651E2A39CD4CC05', stopName: '蝴蝶灣', serviceType: '1', lat: 22.37565, lng: 113.95923 },
-  { type: 'KMB_DIRECT', category: 'ctb_lwb', operator: 'LWB', operatorLabel: '龍運', route: 'E33P', dir: 'O', dest: '機場（地面運輸中心）', stopId: '0221966C1116C4EC', stopName: '蝴蝶灣', serviceType: '1', lat: 22.37520, lng: 113.95871 },
+  // 龍運 E33/P 合併 / E36C (全部來回雙向)
+  { type: 'KMB_DIRECT', category: 'ctb_lwb', operator: 'LWB', operatorLabel: '龍運', route: 'E33/P', routes: ['E33', 'E33P'], dir: 'I', dest: '屯門市中心 / 兆康', stopId: 'B651E2A39CD4CC05', stopName: '蝴蝶灣', serviceType: '1', lat: 22.37565, lng: 113.95923 },
+  { type: 'KMB_DIRECT', category: 'ctb_lwb', operator: 'LWB', operatorLabel: '龍運', route: 'E33/P', routes: ['E33', 'E33P'], dir: 'O', dest: '機場（地面運輸中心）', stopId: '0221966C1116C4EC', stopName: '蝴蝶灣', serviceType: '1', lat: 22.37520, lng: 113.95871 },
   { type: 'KMB_DIRECT', category: 'ctb_lwb', operator: 'LWB', operatorLabel: '龍運', route: 'E36C', dir: 'I', dest: '元朗（德業街）（經屯門）', stopId: 'B651E2A39CD4CC05', stopName: '蝴蝶灣', serviceType: '1', lat: 22.37565, lng: 113.95923 },
   { type: 'KMB_DIRECT', category: 'ctb_lwb', operator: 'LWB', operatorLabel: '龍運', route: 'E36C', dir: 'O', dest: '飛機維修區', stopId: '5C1FB04FF191337B', stopName: '屯門碼頭（兆禧苑）', serviceType: '1', lat: 22.37312, lng: 113.96662 },
 
-  // 綠色專線小巴 44 / 44B1 / N44B (全部來回雙向)
+  // 綠色專線小巴 44 / 44B1+N44B 合併 (全部來回雙向)
   { type: 'GMB', category: 'gmb', operator: 'GMB', operatorLabel: '專線小巴', route: '44', dir: 'I', dest: '屯門碼頭', routeId: 2003966, routeSeq: 2, stopSeq: 13, stopName: '兆禧苑停車場外（湖翠路）', lat: 22.3732, lng: 113.9661 },
   { type: 'GMB', category: 'gmb', operator: 'GMB', operatorLabel: '專線小巴', route: '44', dir: 'O', dest: '上水站', routeId: 2003966, routeSeq: 1, stopSeq: 3, stopName: '海翠花園第2座外（湖翠路）', lat: 22.3728, lng: 113.9667 },
-  { type: 'GMB', category: 'gmb', operator: 'GMB', operatorLabel: '專線小巴', route: '44B1', dir: 'I', dest: '屯門碼頭', routeId: 2004197, routeSeq: 1, stopSeq: 13, stopName: '兆禧苑停車場外（湖翠路）', lat: 22.3732, lng: 113.9661 },
-  { type: 'GMB', category: 'gmb', operator: 'GMB', operatorLabel: '專線小巴', route: '44B1', dir: 'O', dest: '落馬洲／皇崗口岸', routeId: 2004197, routeSeq: 2, stopSeq: 3, stopName: '海翠花園第2座外（湖翠路）', lat: 22.3728, lng: 113.9667 },
-  { type: 'GMB', category: 'gmb', operator: 'GMB', operatorLabel: '專線小巴', route: 'N44B', dir: 'I', dest: '屯門碼頭（通宵）', routeId: 2004165, routeSeq: 1, stopSeq: 26, stopName: '湖翠路（近海翠）', lat: 22.3732, lng: 113.9661 },
-  { type: 'GMB', category: 'gmb', operator: 'GMB', operatorLabel: '專線小巴', route: 'N44B', dir: 'O', dest: '落馬洲／皇崗口岸（通宵）', routeId: 2004165, routeSeq: 2, stopSeq: 3, stopName: '海翠花園第2座外（湖翠路）', lat: 22.3728, lng: 113.9667 },
+  {
+    type: 'GMB', category: 'gmb', operator: 'GMB', operatorLabel: '專線小巴', route: '44B1/N', dir: 'I', dest: '屯門碼頭',
+    gmbTargets: [
+      { route: '44B1', routeId: 2004197, routeSeq: 1, stopSeq: 13 },
+      { route: 'N44B', routeId: 2004165, routeSeq: 1, stopSeq: 26 }
+    ],
+    stopName: '兆禧苑停車場外（湖翠路）', lat: 22.3732, lng: 113.9661
+  },
+  {
+    type: 'GMB', category: 'gmb', operator: 'GMB', operatorLabel: '專線小巴', route: '44B1/N', dir: 'O', dest: '落馬洲／皇崗口岸',
+    gmbTargets: [
+      { route: '44B1', routeId: 2004197, routeSeq: 2, stopSeq: 3 },
+      { route: 'N44B', routeId: 2004165, routeSeq: 2, stopSeq: 3 }
+    ],
+    stopName: '海翠花園第2座外（湖翠路）', lat: 22.3728, lng: 113.9667
+  },
 
   // 富裕小輪 渡輪 (來回雙向參考船期)
   {
@@ -515,15 +578,27 @@ export async function fetchNearbyStations(lat, lng, radiusMeters = 1000) {
       for (const d of json.data || []) {
         if (!d.eta || d.service_type !== 1) continue;
         const dir = d.dir === 'I' ? 'I' : 'O';
-        const key = `${d.route}-${dir}-${d.dest_tc}`;
+        let groupRoute = d.route;
+        let normDest = d.dest_tc;
+        let trainRoute = '';
+        if (d.route === 'E33' || d.route === 'E33P') {
+          groupRoute = 'E33/P';
+          normDest = dir === 'I' ? '屯門市中心 / 兆康' : '機場（地面運輸中心）';
+          trainRoute = d.route;
+        } else if (d.route === '259D' || d.route === '259X') {
+          groupRoute = '259D/X';
+          normDest = /屯門|龍門居/.test(d.dest_tc || '') ? d.dest_tc : '鯉魚門邨 / 觀塘碼頭';
+          trainRoute = d.route;
+        }
+        const key = `${groupRoute}-${dir}-${normDest}`;
         if (!perRouteDir.has(key)) {
           const isLwb = /^[AENS]3|^A4|^E4|^R/.test(d.route);
           perRouteDir.set(key, {
             category: isLwb ? 'ctb_lwb' : 'kmb',
             operator: isLwb ? 'LWB' : 'KMB',
             operatorLabel: isLwb ? '龍運' : '九巴',
-            route: d.route,
-            dest: d.dest_tc,
+            route: groupRoute,
+            dest: normDest,
             dir,
             etas: []
           });
@@ -532,6 +607,7 @@ export async function fetchNearbyStations(lat, lng, radiusMeters = 1000) {
         perRouteDir.get(key).etas.push({
           mins,
           text: formatMinutes(mins),
+          trainRoute,
           remark: d.rmk_tc || ''
         });
       }
@@ -633,7 +709,7 @@ export async function fetchNearbyStations(lat, lng, radiusMeters = 1000) {
 
   const result = [];
   for (const g of routeGroups.values()) {
-    const maxEtas = g.route.includes('/P') ? 3 : 2;
+    const maxEtas = g.route.includes('/') ? 3 : 2;
     const directions = [...g.dirMap.values()]
       .map((d) => ({ ...d, etas: dedupeEtas(d.etas, maxEtas) }))
       .sort((a, b) => {

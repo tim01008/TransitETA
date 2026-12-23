@@ -84,7 +84,7 @@ function renderRouteBadge(operator, operatorLabel, route) {
   return `
     <div class="route-badge badge-${operator}">
       <span class="op-tag">${operatorLabel}</span>
-      <span class="route-no">${route}</span>
+      <span class="route-no ${route.length >= 5 ? 'route-no-sm' : ''}">${route}</span>
     </div>
   `;
 }
@@ -103,6 +103,27 @@ function renderMiniBadge(operator, route) {
 
 function renderTrainPill(trainRoute) {
   if (!trainRoute) return '';
+  if (trainRoute === 'NB3') {
+    return `<span class="train-pill is-p" style="--pill-color: #00337c">NB3</span>`;
+  }
+  if (trainRoute === 'B3' || trainRoute === '962' || trainRoute === '962X') {
+    const isHighlight = trainRoute === '962';
+    return isHighlight
+      ? `<span class="train-pill is-p" style="--pill-color: #004ea2">${trainRoute}</span>`
+      : `<span class="train-pill" style="--pill-color: #004ea2; background: #ffde00; color: #00337c;">${trainRoute}</span>`;
+  }
+  if (trainRoute === 'E33' || trainRoute === 'E33P') {
+    const isP = trainRoute === 'E33P';
+    return `<span class="train-pill ${isP ? 'is-p' : ''}" style="--pill-color: #f37021">${trainRoute}</span>`;
+  }
+  if (trainRoute === '259D' || trainRoute === '259X') {
+    const isX = trainRoute === '259X';
+    return `<span class="train-pill ${isX ? 'is-p' : ''}" style="--pill-color: #d9232e">${trainRoute}</span>`;
+  }
+  if (trainRoute === '44B1' || trainRoute === 'N44B') {
+    const isN = trainRoute === 'N44B';
+    return `<span class="train-pill ${isN ? 'is-p' : ''}" style="--pill-color: #007a3d">${trainRoute}</span>`;
+  }
   const color = LRT_ROUTE_COLORS[trainRoute] || '#00a650';
   const isP = trainRoute.endsWith('P');
   return `<span class="train-pill ${isP ? 'is-p' : ''}" style="--pill-color: ${color}">${trainRoute}</span>`;
@@ -143,6 +164,30 @@ function loadSet(key, fallbackArr) {
             set.delete('lrt-615');
             set.delete('lrt-615P');
             set.add('lrt-615-pair');
+          }
+          if (set.has('ctb-B3') || set.has('ctb-NB3')) {
+            set.delete('ctb-B3');
+            set.delete('ctb-NB3');
+            set.add('ctb-B3-pair');
+          }
+          if (set.has('kmb-259D') || set.has('kmb-259X')) {
+            set.delete('kmb-259D');
+            set.delete('kmb-259X');
+            set.add('kmb-259D-pair');
+          }
+          if (set.has('ctb-962') || set.has('ctb-962X')) {
+            set.delete('ctb-962');
+            set.delete('ctb-962X');
+            set.add('ctb-962-pair');
+          }
+          if (set.has('lwb-E33')) {
+            set.delete('lwb-E33');
+            set.add('lwb-E33-pair');
+          }
+          if (set.has('gmb-44B1') || set.has('gmb-N44B')) {
+            set.delete('gmb-44B1');
+            set.delete('gmb-N44B');
+            set.add('gmb-44B1-pair');
           }
         }
         return set;
