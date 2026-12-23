@@ -1,4 +1,4 @@
-import { HOME_ROUTES, CATEGORIES, HOME_COORDS } from './data/homeRoutes.js';
+import { HOME_ROUTES, CHINGTIN_ROUTES, CATEGORIES, HOME_COORDS } from './data/homeRoutes.js';
 import { fetchHomeEtas, fetchNearbyStations } from './api.js';
 
 const STORAGE_HOME_KEY = 'tm_pier_visible_routes_v1';
@@ -139,6 +139,7 @@ const state = {
   nearbyHiddenIds: loadSet(STORAGE_NEARBY_HIDDEN_KEY, []),
   nearbyFlipIndex: {}, // { [routeId]: 0 | 1 | ... }
   homeEtas: {},
+  chingtinEtas: {},
   nearbyRoutes: [],
   nearbyCoords: null,
   locateSeq: 0,
@@ -212,6 +213,9 @@ const els = {
   openManageBtn: document.getElementById('openManageBtn'),
   refreshBtn: document.getElementById('refreshBtn'),
   homeView: document.getElementById('homeView'),
+  chingtinView: document.getElementById('chingtinView'),
+  chingtinTip: document.getElementById('chingtinTip'),
+  chingtinList: document.getElementById('chingtinList'),
   nearbyView: document.getElementById('nearbyView'),
   homeSummary: document.getElementById('homeSummary'),
   homeRouteList: document.getElementById('homeRouteList'),
@@ -357,6 +361,88 @@ function renderHomeRoutes() {
       `;
     })
     .join('');
+}
+
+// ===== Ching Tin View Rendering (K54 vs K54A Comparison) =====
+
+function computeChingTinTip() {
+  const tmEtas = state.chingtinEtas['ct-k54-tmtc']?.etas || [];
+  const shK54aEtas = state.chingtinEtas['ct-k54a-sh']?.etas || [];
+  const shK54Etas = state.chingtinEtas['ct-k54-sh']?.etas || [];
+
+  const tmNext = tmEtas[0]?.mins ?? null;
+  // Assume ~10 min Light Rail ride from Tuen Mun Town Centre to Siu Hong Station
+  const shCandidates = [
+    ...shK54aEtas.map((e) => ({ route: 'K54A', mins: e.mins })),
+    ...shK54Etas.map((e) => ({ route: 'K54', mins: e.mins }))
+  ]
+    .filter((x) => x.mins !== null && x.mins >= 10)
+    .sort((a, b) => a.mins - b.mins);
+  const shReachable = shCandidates[0] || null;
+
+  els.chingtinTip.classList.remove('suggest-tm', 'suggest-sh');
+
+  if (tmNext === null && !shReachable) {
+    els.chingtinTip.textContent = '暫時未有 K54 / K54A 即時班次資料';
+    return;
+  }
+  if (tmNext !== null && tmNext <= 10) {
+    els.chingtinTip.classList.add('suggest-tm');
+    els.chingtinTip.textContent = `💡 建議喺屯門市中心等 K54（約 ${tmNext === 0 ? '即將到站' : `${tmNext} 分鐘`}，唔使特登去兆康轉車）`;
+    return;
+  }
+  if (tmNext !== null && shReachable && shReachable.mins < tmNext + 6) {
+    els.chingtinTip.classList.add('suggest-sh');
+    els.chingtinTip.textContent = `💡 市中心 K54 要等 ${tmNext} 分鐘 → 繼續去兆康站（約 10 分鐘車程）可接駁 ${shReachable.route}（${shReachable.mins} 分鐘後開）`;
+    return;
+  }
+  if (tmNext !== null) {
+    els.chingtinTip.classList.add('suggest-tm');
+    els.chingtinTip.textContent = `💡 屯門市中心 K54 約 ${tmNext} 分鐘後到；兆康站最快可接駁 ${shReachable ? `${shReachable.route}（${shReachable.mins} 分鐘後）` : '暫無較快班次'}`;
+  } else {
+    els.chingtinTip.classList.add('suggest-sh');
+    els.chingtinTip.textContent = `💡 建議去兆康站（北）搭 ${shReachable.route}（${shReachable.mins} 分鐘後開）`;
+  }
+}
+
+function renderChingTinRoutes() {
+  computeChingTinTip();
+  const toRoutes = CHINGTIN_ROUTES.filter((r) => r.group === 'to');
+  const fromRoutes = CHINGTIN_ROUTES.filter((r) => r.group === 'from');
+
+  const renderRow = (r) => `
+    <article class="route-card">
+      <div class="route-left">
+        ${renderRouteBadge(r.operator, r.operatorLabel, r.route)}
+        <div class="route-info">
+          <div class="route-dest">往 ${r.dest}</div>
+          <div class="route-meta">${r.stopName}</div>
+        </div>
+      </div>
+      <div class="route-right">
+        ${renderEtaBlock(state.chingtinEtas[r.id])}
+      </div>
+    </article>
+  `;
+
+  els.chingtinList.innerHTML = `
+    <div class="section-label">去菁田邨（比較轉車站）</div>
+    ${toRoutes.map(renderRow).join('')}
+    <div class="section-label">離開菁田邨（返兆康／市中心）</div>
+    ${fromRoutes.map(renderRow).join('')}
+  `;
+}
+
+async function refreshChingTinData() {
+  setLoading(true);
+  try {
+    state.chingtinEtas = await fetchHomeEtas(CHINGTIN_ROUTES);
+    state.countdown = AUTO_REFRESH_SEC;
+    renderChingTinRoutes();
+    updateTimestamp();
+  } finally {
+    setLoading(false);
+  }
 }
 
 // ===== Nearby View Rendering (Compact + Per-Row Direction Flip) =====
@@ -703,12 +789,21 @@ function switchTab(tab) {
   state.activeTab = tab;
   els.navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tab));
   els.homeView.classList.toggle('active', tab === 'home');
+  els.chingtinView.classList.toggle('active', tab === 'chingtin');
   els.nearbyView.classList.toggle('active', tab === 'nearby');
-  renderCategories();
+
+  const showCategoryAndManage = tab !== 'chingtin';
+  els.categoryBar.style.display = showCategoryAndManage ? 'flex' : 'none';
+  els.openManageBtn.style.display = showCategoryAndManage ? 'inline-flex' : 'none';
+  if (showCategoryAndManage) renderCategories();
 
   if (tab === 'home') {
     els.headerTitle.textContent = HOME_COORDS.label;
     renderHomeRoutes();
+  } else if (tab === 'chingtin') {
+    els.headerTitle.textContent = '菁田邨 · K54 / K54A 對比';
+    renderChingTinRoutes();
+    refreshChingTinData();
   } else {
     els.headerTitle.textContent = '附近定位 · 最近路線';
     if (!state.nearbyCoords) {
@@ -763,6 +858,8 @@ els.hideAllBtn.addEventListener('click', () => {
 els.refreshBtn.addEventListener('click', () => {
   if (state.activeTab === 'home') {
     refreshHomeData();
+  } else if (state.activeTab === 'chingtin') {
+    refreshChingTinData();
   } else if (state.nearbyCoords) {
     refreshNearbyAt(state.nearbyCoords.lat, state.nearbyCoords.lng, state.nearbyCoords.label);
   } else {
@@ -783,6 +880,8 @@ setInterval(() => {
     state.countdown = AUTO_REFRESH_SEC;
     if (state.activeTab === 'home') {
       refreshHomeData();
+    } else if (state.activeTab === 'chingtin') {
+      refreshChingTinData();
     } else if (state.nearbyCoords) {
       refreshNearbyAt(state.nearbyCoords.lat, state.nearbyCoords.lng, state.nearbyCoords.label);
     }

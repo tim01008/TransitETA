@@ -564,6 +564,31 @@ body {
   text-overflow: ellipsis;
 }
 
+/* Smart Transfer Tip Bar (Ching Tin Tab) */
+.tip-bar {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0369a1;
+  line-height: 1.4;
+}
+
+.tip-bar.suggest-sh {
+  background: #fefce8;
+  border-color: #fde047;
+  color: #854d0e;
+}
+
+.tip-bar.suggest-tm {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
 /* Slim 1-Row GPS Bar */
 .gps-bar {
   background: #ffffff;
@@ -667,8 +692,8 @@ body {
   -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 6px 12px calc(7px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 6px 8px calc(7px + env(safe-area-inset-bottom, 0px));
   z-index: 30;
 }
 

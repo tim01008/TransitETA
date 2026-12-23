@@ -349,6 +349,13 @@ const NEARBY_EXTRA_STOPS = [
   { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K52', dir: 'I', dest: '悅湖山莊（經海翠花園）', stopId: 'K52-nD280', stopName: '海翠花園', lat: 22.37324, lng: 113.96596 },
   { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K52', dir: 'O', dest: '龍鼓灘（經屯門市中心）', stopId: 'K52-nU030', stopName: '屯門碼頭（湖翠路）', lat: 22.37280, lng: 113.96739 },
 
+  // 港鐵巴士 K54 / K54A (屯門市中心、兆康站、菁田邨附近 GPS 自動顯示)
+  { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K54', dir: 'O', dest: '菁田邨 / 和田邨', stopId: 'K54-U070', stopName: '屯門市中心', lat: 22.39139, lng: 113.97547 },
+  { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K54', dir: 'O', dest: '菁田邨 / 和田邨', stopId: 'K54-D030', stopName: '港鐵兆康站（北）', lat: 22.41357, lng: 113.97910 },
+  { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K54', dir: 'I', dest: '兆康 / 屯門市中心', stopId: 'K54-U020', stopName: '菁田邨', lat: 22.41229, lng: 113.97058 },
+  { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K54A', dir: 'O', dest: '菁田邨 / 和田邨', stopId: 'K54A-D010', stopName: '港鐵兆康站（北）', lat: 22.41340, lng: 113.97902 },
+  { type: 'MTRBUS', category: 'mtrbus', operator: 'MTRBUS', operatorLabel: '港鐵巴士', route: 'K54A', dir: 'I', dest: '港鐵兆康站（北）', stopId: 'K54A-U020', stopName: '菁田邨', lat: 22.41229, lng: 113.97058 },
+
   // 城巴 B3/NB3、962/X 合併 (全部來回雙向；962A 屬單程已刪除)
   { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: 'B3/NB3', routes: ['B3', 'NB3'], dir: 'I', dest: '屯門碼頭', stopId: '003221', stopName: '兆禧苑（湖翠路）', lat: 22.37322, lng: 113.96604 },
   { type: 'CTB', category: 'ctb_lwb', operator: 'CTB', operatorLabel: '城巴', route: 'B3/NB3', routes: ['B3', 'NB3'], dir: 'O', dest: '深圳灣口岸', stopId: '003194', stopName: '屯門碼頭總站', lat: 22.37259, lng: 113.96709 },

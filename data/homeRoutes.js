@@ -288,3 +288,57 @@ export const HOME_ROUTES = [
     defaultVisible: true
   }
 ];
+
+// 菁田邨專用對比清單（K54 屯門市中心 vs K54A / K54 兆康站）
+export const CHINGTIN_ROUTES = [
+  {
+    id: 'ct-k54-tmtc',
+    group: 'to',
+    operator: 'MTRBUS',
+    operatorLabel: '港鐵巴士',
+    route: 'K54',
+    dest: '菁田邨 / 和田邨',
+    stopName: '屯門市中心上車',
+    stopId: 'K54-U070'
+  },
+  {
+    id: 'ct-k54a-sh',
+    group: 'to',
+    operator: 'MTRBUS',
+    operatorLabel: '港鐵巴士',
+    route: 'K54A',
+    dest: '菁田邨 / 和田邨',
+    stopName: '港鐵兆康站（北）上車',
+    stopId: 'K54A-D010'
+  },
+  {
+    id: 'ct-k54-sh',
+    group: 'to',
+    operator: 'MTRBUS',
+    operatorLabel: '港鐵巴士',
+    route: 'K54',
+    dest: '菁田邨 / 和田邨',
+    stopName: '港鐵兆康站（北）上車',
+    stopId: 'K54-D030'
+  },
+  {
+    id: 'ct-k54-out',
+    group: 'from',
+    operator: 'MTRBUS',
+    operatorLabel: '港鐵巴士',
+    route: 'K54',
+    dest: '兆康 / 屯門市中心',
+    stopName: '菁田邨上車',
+    stopId: 'K54-U020'
+  },
+  {
+    id: 'ct-k54a-out',
+    group: 'from',
+    operator: 'MTRBUS',
+    operatorLabel: '港鐵巴士',
+    route: 'K54A',
+    dest: '港鐵兆康站（北）',
+    stopName: '菁田邨上車',
+    stopId: 'K54A-U020'
+  }
+];
