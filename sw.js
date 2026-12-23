@@ -1,4 +1,4 @@
-const CACHE_NAME = 'transit-eta-v13';
+const CACHE_NAME = 'transit-eta-v14';
 const STATIC_ASSETS = [
   './',
   './index.html',

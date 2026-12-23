@@ -95,11 +95,11 @@ export const HOME_ROUTES = [
     route: '259D/X',
     routes: ['259D', '259X'],
     dest: '鯉魚門邨 / 觀塘碼頭',
-    stopName: '美樂花園（湖翠路）',
-    stopId: '015AD88813C61900',
-    dir: 'I',
+    stopName: '湖景邨湖畔樓',
+    stopId: '216AEF6F6541ECF1',
+    dir: 'O',
     serviceType: '1',
-    note: '鄰近車站 · 往九龍灣／觀塘（含早繁 259X）',
+    note: '往九龍灣／觀塘（含早繁 259X）',
     defaultVisible: true
   },
 
@@ -155,10 +155,10 @@ export const HOME_ROUTES = [
     route: '962/X',
     routes: ['962', '962X'],
     dest: '銅鑼灣（摩頓台）',
-    stopName: '蝴蝶邨蝶心樓（湖翠路）',
-    stopId: '002008',
+    stopName: '湖景邨湖畔樓（湖景路）',
+    stopId: '002011',
     dir: 'O',
-    note: '鄰近車站 · 過海線（含繁時 962）',
+    note: '過海線（含繁時 962）',
     defaultVisible: true
   },
 
